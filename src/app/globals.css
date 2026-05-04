@@ -2,10 +2,13 @@
   --bg: #fbf8f4;
   --surface: #ffffff;
   --text: #1f1a17;
-  --muted: #6c625a;
+  --muted: #544b44;
   --accent: #8f5e46;
   --accent-dark: #6f4733;
   --line: #e8ddd5;
+  --focus-ring: #8f5e46;
+  --danger: #d85f5f;
+  --danger-text: #9c2323;
 }
 
 * {
@@ -91,17 +94,27 @@ h2 {
   margin-top: 18px;
 }
 
+.cartLink {
+  white-space: nowrap;
+}
+
 .button {
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 10px 14px;
   cursor: pointer;
   font-weight: 600;
+  min-height: 44px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .button.primary {
   background: var(--accent);
   color: #fff;
+}
+
+.button.primary:hover {
+  background: #7e543f;
 }
 
 .button.ghost {
@@ -110,9 +123,27 @@ h2 {
   background: transparent;
 }
 
+.button.ghost:hover {
+  background: #f4ebe4;
+}
+
 .button.danger {
-  background: #d85f5f;
+  background: var(--danger);
   color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .section {
@@ -135,6 +166,43 @@ h2 {
   border-radius: 12px;
   background: var(--surface);
   padding: 12px;
+}
+
+.productCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100%;
+}
+
+.productCardBody {
+  display: grid;
+  gap: 8px;
+}
+
+.productTitle {
+  margin: 0;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.productDescription {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.productCardFooter {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
 }
 
 .cardTag {
@@ -181,12 +249,33 @@ h2 {
 }
 
 .adminForm input,
-.adminForm textarea {
+.adminForm textarea,
+.adminForm select {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #d9cdc4;
   border-radius: 8px;
   font: inherit;
+  background: #fff;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fieldHint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.compactField {
+  min-width: 220px;
 }
 
 .checkboxRow {
@@ -211,6 +300,162 @@ h2 {
   margin: 8px 0;
 }
 
+.adminProductCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100%;
+}
+
+.adminProductBody {
+  display: grid;
+  gap: 8px;
+}
+
+.adminProductFooter {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.adminOrdersSection {
+  margin-top: 28px;
+}
+
+.adminOrders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adminTabs {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+
+.orderFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.ordersWorkspace {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ordersList {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.orderListItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.orderListItemActive {
+  border-color: var(--accent);
+  background: #f9f1eb;
+}
+
+.orderDetailsCard {
+  min-height: 100%;
+}
+
+.statusButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.activeStatus {
+  border-color: var(--accent);
+  background: #f1e4dc;
+}
+
+.orderItemsList {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.checkoutTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.checkoutLayout {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.checkoutItems {
+  display: grid;
+  gap: 10px;
+}
+
+.checkoutItem {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.checkoutQty {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkoutSummary {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8f3ee;
+  padding: 10px;
+}
+
+.checkoutInfo {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  color: var(--muted);
+}
+
+.checkoutInfo h3 {
+  margin: 0 0 6px;
+  color: var(--text);
+}
+
+.emptyState {
+  border: 1px dashed #d7c8bc;
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.successText {
+  color: #1f7a45;
+  font-weight: 600;
+}
+
 .loginCard {
   max-width: 420px;
   margin: 40px auto;
@@ -221,13 +466,25 @@ h2 {
 }
 
 .errorText {
-  color: #b23434;
+  color: var(--danger-text);
   font-weight: 600;
 }
 
 @media (max-width: 900px) {
   .grid,
   .adminList {
+    grid-template-columns: 1fr;
+  }
+
+  .checkoutLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .adminOrders {
+    grid-template-columns: 1fr;
+  }
+
+  .ordersWorkspace {
     grid-template-columns: 1fr;
   }
 

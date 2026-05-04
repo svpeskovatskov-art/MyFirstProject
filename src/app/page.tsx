@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { formatRub } from "@/lib/products";
 import { listProducts } from "@/lib/product-repository";
+import AddToCartButton from "@/components/add-to-cart-button";
+import CartLink from "@/components/cart-link";
 
 export const metadata: Metadata = {
   title: "Главная",
@@ -40,6 +42,7 @@ export default function HomePage() {
             <a href="#benefits">Преимущества</a>
             <a href="#order">Заказ</a>
           </nav>
+          <CartLink />
         </div>
       </header>
 
@@ -66,15 +69,20 @@ export default function HomePage() {
         <h2>Популярные украшения</h2>
         <div className="grid">
           {products.map((product) => (
-            <article key={product.id} className="card">
-              {product.imageUrl ? (
-                <img className="cardImage" src={product.imageUrl} alt={product.name} />
-              ) : null}
-              <p className="cardTag">{product.category}</p>
-              <h3>{product.name}</h3>
-              <p>{product.description}</p>
-              {product.bestseller ? <p className="bestseller">Бестселлер</p> : null}
-              <p className="price">{formatRub(product.priceRub)}</p>
+            <article key={product.id} className="card productCard">
+              <div className="productCardBody">
+                {product.imageUrl ? (
+                  <img className="cardImage" src={product.imageUrl} alt={product.name} />
+                ) : null}
+                <p className="cardTag">{product.category}</p>
+                <h3 className="productTitle">{product.name}</h3>
+                <p className="productDescription">{product.description}</p>
+                {product.bestseller ? <p className="bestseller">Бестселлер</p> : null}
+              </div>
+              <div className="productCardFooter">
+                <p className="price">{formatRub(product.priceRub)}</p>
+                <AddToCartButton productId={product.id} />
+              </div>
             </article>
           ))}
         </div>
@@ -94,10 +102,10 @@ export default function HomePage() {
 
       <section id="order" className="container section">
         <h2>Оформить заказ</h2>
-        <p>
-          Для старта продаж подключи Telegram-бота, почту или CRM через API route
-          в Next.js. Сейчас страница уже готова для SEO и продвижения.
-        </p>
+        <p>Перейдите в корзину, заполните данные и подтвердите заказ.</p>
+        <a className="button primary" href="/checkout">
+          Перейти к checkout
+        </a>
       </section>
 
       <script

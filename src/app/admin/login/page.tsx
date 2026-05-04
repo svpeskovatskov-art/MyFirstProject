@@ -43,12 +43,15 @@ export default function AdminLoginPage() {
         <p>Введите пароль администратора.</p>
         {error ? <p className="errorText">{error}</p> : null}
         <form className="adminForm" onSubmit={onSubmit}>
-          <input
-            type="password"
-            placeholder="Пароль"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <label className="field">
+            <span className="fieldLabel">Пароль</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <span className="fieldHint">Используйте пароль из переменной ADMIN_PASSWORD.</span>
+          </label>
           <button className="button primary" type="submit" disabled={isLoading}>
             {isLoading ? "Проверяем..." : "Войти"}
           </button>

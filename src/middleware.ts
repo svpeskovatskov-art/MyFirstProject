@@ -7,6 +7,18 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = request.cookies.get(ADMIN_COOKIE)?.value === "1";
 
+  if (pathname.startsWith("/admin")) {
+    if (pathname === "/admin/login") {
+      return NextResponse.next();
+    }
+
+    if (!hasSession) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+
+    return attachSessionCookie(NextResponse.next());
+  }
+
   if (pathname.startsWith(ADMIN_PUBLIC_PATH)) {
     const internalAdminPath = pathname.replace(ADMIN_PUBLIC_PATH, "/admin") || "/admin";
 
@@ -22,10 +34,6 @@ export function middleware(request: NextRequest) {
     return attachSessionCookie(
       NextResponse.rewrite(new URL(internalAdminPath, request.url))
     );
-  }
-
-  if (pathname.startsWith("/admin")) {
-    return NextResponse.redirect(new URL("/", request.url));
   }
 
   return NextResponse.next();
