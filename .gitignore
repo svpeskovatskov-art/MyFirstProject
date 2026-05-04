@@ -1,0 +1,35 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next
+/out
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# local env files
+.env*.local
+
+# local runtime data
+/data/catalog.db
+/data/catalog.db-shm
+/data/catalog.db-wal
+/data/catalog.db-journal
+/backups/
+/public/uploads/
+
+# test/build artifacts
+/coverage/
+/playwright-report/
+/test-results/
