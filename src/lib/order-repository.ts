@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { formatOrderNumber } from "@/lib/order-number";
 import { listAuditByOrderId } from "@/lib/admin-audit";
 import { findLatestPaymentByOrderId, listLatestPaymentsByOrderIds } from "@/lib/payment-repository";
+import { findShipmentByOrderId } from "@/lib/shipment-repository";
 
 type CheckoutCustomer = {
   name: string;
@@ -82,6 +83,11 @@ export type Order = {
     createdAt: number;
   }>;
   paymentStatus: "pending" | "succeeded" | "failed" | "cancelled" | null;
+  shipment: {
+    provider: string;
+    trackingNo: string | null;
+    status: "pending" | "created" | "in_transit" | "delivered" | "failed" | "cancelled";
+  } | null;
 };
 
 export const ORDER_STATUSES = ["new", "processing", "completed", "cancelled"] as const;
@@ -146,6 +152,16 @@ const mapOrder = (
     createdAt: row.created_at
   })),
   paymentStatus: paymentStatus ?? findLatestPaymentByOrderId(orderRow.id)?.status ?? null
+  ,
+  shipment: (() => {
+    const shipment = findShipmentByOrderId(orderRow.id);
+    if (!shipment) return null;
+    return {
+      provider: shipment.provider,
+      trackingNo: shipment.trackingNo,
+      status: shipment.status
+    };
+  })()
 });
 
 const listOrderHistoryRows = (orderId: string) =>
@@ -524,7 +540,8 @@ export const createOrder = (input: {
       ],
       audit: []
       ,
-      paymentStatus: null
+      paymentStatus: null,
+      shipment: null
     } satisfies Order;
   });
 

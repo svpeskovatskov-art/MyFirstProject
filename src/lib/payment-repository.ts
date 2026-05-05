@@ -1,6 +1,7 @@
 import db from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { updateOrderStatus } from "@/lib/order-repository";
+import { createOrGetShipmentForOrder } from "@/lib/shipment-repository";
 
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled";
 
@@ -194,6 +195,23 @@ export const applyWebhookEvent = (input: {
 
     if (input.status === "succeeded") {
       updateOrderStatus(paymentRow.order_id, "processing");
+      const orderAddressRow = db
+        .prepare(
+          `
+          SELECT customer_address
+          FROM orders
+          WHERE id = ?
+          LIMIT 1
+        `
+        )
+        .get(paymentRow.order_id) as { customer_address: string } | undefined;
+      if (!orderAddressRow) {
+        throw new Error("Заказ для отгрузки не найден.");
+      }
+      createOrGetShipmentForOrder({
+        orderId: paymentRow.order_id,
+        customerAddress: orderAddressRow.customer_address
+      });
     }
 
     const updated = findPaymentById(paymentRow.id);

@@ -83,11 +83,18 @@ describe("e2e smoke (order -> payment -> admin status)", () => {
     );
     expect(ordersResponse.status).toBe(200);
     const ordersBody = (await ordersResponse.json()) as {
-      orders: Array<{ id: string; status: string; paymentStatus: string | null }>;
+      orders: Array<{
+        id: string;
+        status: string;
+        paymentStatus: string | null;
+        shipment: { status: string; trackingNo: string | null } | null;
+      }>;
     };
     const created = ordersBody.orders.find((order) => order.id === orderId);
     expect(created).toBeTruthy();
     expect(created?.status).toBe("processing");
     expect(created?.paymentStatus).toBe("succeeded");
+    expect(created?.shipment?.status).toBe("created");
+    expect(created?.shipment?.trackingNo).toBeTruthy();
   });
 });

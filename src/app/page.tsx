@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { listProducts } from "@/lib/product-repository";
 import CartLink from "@/components/cart-link";
 import CatalogSection from "@/components/catalog-section";
@@ -37,11 +38,22 @@ export default function HomePage() {
         <div className="container headerRow">
           <p className="logo">Aurora Handmade</p>
           <nav className="nav">
-            <a href="#catalog">Каталог</a>
-            <a href="#benefits">Преимущества</a>
-            <a href="#order">Заказ</a>
+            <Link href="#catalog">Каталог</Link>
+            <Link href="#benefits">Преимущества</Link>
+            <Link href="#order">Заказ</Link>
           </nav>
           <CartLink />
+        </div>
+        <div className="container navMobile">
+          <Link className="button ghost" href="#catalog">
+            Каталог
+          </Link>
+          <Link className="button ghost" href="#benefits">
+            Преимущества
+          </Link>
+          <Link className="button ghost" href="#order">
+            Заказ
+          </Link>
         </div>
       </header>
 
@@ -54,12 +66,12 @@ export default function HomePage() {
             премиальной фурнитуры. Каждое изделие собирается вручную.
           </p>
           <div className="actions">
-            <a className="button primary" href="#catalog">
+            <Link className="button primary" href="#catalog">
               Смотреть каталог
-            </a>
-            <a className="button ghost" href="#order">
+            </Link>
+            <Link className="button ghost" href="#order">
               Оставить заявку
-            </a>
+            </Link>
           </div>
         </div>
       </section>
@@ -81,23 +93,23 @@ export default function HomePage() {
       <section id="order" className="container section">
         <h2>Оформить заказ</h2>
         <p>Перейдите в корзину, заполните данные и подтвердите заказ.</p>
-        <a className="button primary" href="/checkout">
+        <Link className="button primary" href="/checkout">
           Перейти к checkout
-        </a>
+        </Link>
       </section>
 
       <footer className="section sectionAccent">
         <div className="container">
           <p>
-            <a className="linkAccent" href="/privacy-policy">
+            <Link className="linkAccent" href="/privacy-policy">
               Политика конфиденциальности
-            </a>{" "}
+            </Link>{" "}
             {" | "}
-            <a className="linkAccent" href="/personal-data-consent">
+            <Link className="linkAccent" href="/personal-data-consent">
               Согласие на обработку ПДн
-            </a>
+            </Link>
           </p>
-          <p className="fieldHint">Черновые версии документов, требуется проверка юристом.</p>
+          <p className="warningText">Тексты юридических документов проходят финальную вычитку.</p>
         </div>
       </footer>
 

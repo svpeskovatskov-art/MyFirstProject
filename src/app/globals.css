@@ -106,6 +106,10 @@ h2 {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 10px 14px;
@@ -302,6 +306,11 @@ a:focus-visible {
   background: #faf6f2;
   cursor: pointer;
   line-height: 1.45;
+}
+
+.consentRowError {
+  border-color: var(--danger);
+  background: #fff4f4;
 }
 
 .consentRow input {
@@ -574,6 +583,17 @@ a:focus-visible {
   font-weight: 600;
 }
 
+.warningText {
+  color: #8a5a2b;
+  font-weight: 600;
+}
+
+.navMobile {
+  display: none;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
 @media (max-width: 900px) {
   .grid,
   .adminList {
@@ -594,5 +614,10 @@ a:focus-visible {
 
   .nav {
     display: none;
+  }
+
+  .navMobile {
+    display: flex;
+    flex-wrap: wrap;
   }
 }

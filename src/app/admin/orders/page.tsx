@@ -34,6 +34,11 @@ type AdminOrder = {
   consentVersion: string | null;
   consentAt: number | null;
   paymentStatus: "pending" | "succeeded" | "failed" | "cancelled" | null;
+  shipment: {
+    provider: string;
+    trackingNo: string | null;
+    status: "pending" | "created" | "in_transit" | "delivered" | "failed" | "cancelled";
+  } | null;
   totalRub: number;
   createdAt: number;
   items: AdminOrderItem[];
@@ -45,6 +50,15 @@ type AdminOrder = {
     createdAt: number;
   }>;
 };
+
+const SHIPMENT_STATUSES = [
+  "pending",
+  "created",
+  "in_transit",
+  "delivered",
+  "failed",
+  "cancelled"
+] as const;
 
 const statusLabel: Record<(typeof ORDER_STATUSES)[number], string> = {
   new: "Новый",
@@ -114,6 +128,29 @@ export default function AdminOrdersPage() {
       setSelectedOrderId(data.order.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка обновления заказа");
+    } finally {
+      setStatusSavingId(null);
+    }
+  };
+
+  const updateShipment = async (
+    orderId: string,
+    payload: { status?: (typeof SHIPMENT_STATUSES)[number]; action?: "sync" }
+  ) => {
+    setError("");
+    setStatusSavingId(orderId);
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}/shipment`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error("Не удалось обновить доставку");
+      const data = (await response.json()) as { order: AdminOrder };
+      setOrders((prev) => prev.map((item) => (item.id === data.order.id ? data.order : item)));
+      setSelectedOrderId(data.order.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка обновления доставки");
     } finally {
       setStatusSavingId(null);
     }
@@ -316,6 +353,13 @@ export default function AdminOrdersPage() {
               <p className="price">{formatRub(selectedOrder.totalRub)}</p>
               <p>Оплата: {selectedOrder.paymentStatus || "не создана"}</p>
               <p>
+                Доставка:{" "}
+                {selectedOrder.shipment
+                  ? `${selectedOrder.shipment.status} (${selectedOrder.shipment.provider})`
+                  : "не создана"}
+              </p>
+              {selectedOrder.shipment?.trackingNo ? <p>Трек-номер: {selectedOrder.shipment.trackingNo}</p> : null}
+              <p>
                 Статус: <strong>{statusLabel[selectedOrder.status]}</strong>
               </p>
               <div className="statusButtons">
@@ -334,6 +378,43 @@ export default function AdminOrdersPage() {
                     {statusLabel[status]}
                   </button>
                 ))}
+              </div>
+              <div className="statusButtons">
+                {!selectedOrder.shipment ? (
+                  <button
+                    className="button ghost"
+                    type="button"
+                    disabled={statusSavingId === selectedOrder.id}
+                    onClick={() => updateShipment(selectedOrder.id, {})}
+                  >
+                    Создать доставку
+                  </button>
+                ) : null}
+                {selectedOrder.shipment ? (
+                  <>
+                    <button
+                      className="button ghost"
+                      type="button"
+                      disabled={statusSavingId === selectedOrder.id}
+                      onClick={() => updateShipment(selectedOrder.id, { action: "sync" })}
+                    >
+                      Синхронизировать доставку
+                    </button>
+                    {SHIPMENT_STATUSES.map((shipmentStatus) => (
+                      <button
+                        key={shipmentStatus}
+                        className={`button ghost ${
+                          selectedOrder.shipment?.status === shipmentStatus ? "activeStatus" : ""
+                        }`}
+                        type="button"
+                        disabled={statusSavingId === selectedOrder.id}
+                        onClick={() => updateShipment(selectedOrder.id, { status: shipmentStatus })}
+                      >
+                        {shipmentStatus}
+                      </button>
+                    ))}
+                  </>
+                ) : null}
               </div>
               <div className="statusButtons">
                 <button

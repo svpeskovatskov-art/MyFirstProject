@@ -1,9 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CartItem, clearCart, readCart, updateCartQuantity } from "@/lib/cart-storage";
+import { addToCart, CartItem, clearCart, readCart, updateCartQuantity } from "@/lib/cart-storage";
 import { Product, formatRub } from "@/lib/products";
 
 type CheckoutProduct = Product;
@@ -21,6 +21,7 @@ type CheckoutForm = {
   comment: string;
   consentAccepted: boolean;
 };
+type FieldErrors = Partial<Record<"name" | "phone" | "address" | "consent", string>>;
 
 const initialForm: CheckoutForm = {
   name: "",
@@ -30,6 +31,27 @@ const initialForm: CheckoutForm = {
   consentAccepted: false
 };
 
+const CHECKOUT_PROFILE_KEY = "aurora_checkout_profile_v1";
+const CHECKOUT_SESSION_KEY = "aurora_checkout_session_v1";
+
+const trackCheckoutEvent = async (payload: {
+  eventName: "checkout_started" | "checkout_submitted" | "order_created";
+  sessionId: string;
+  idempotencyKey?: string;
+  orderId?: string;
+  payload?: Record<string, unknown>;
+}) => {
+  try {
+    await fetch("/api/analytics/checkout-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch {
+    // analytics should not break checkout flow
+  }
+};
+
 export default function CheckoutPage() {
   const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -37,8 +59,15 @@ export default function CheckoutPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<CheckoutOrder | null>(null);
+  const [checkoutSessionId, setCheckoutSessionId] = useState<string>("");
+  const [startedEventSent, setStartedEventSent] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const addressInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const consentInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const sync = () => setCart(readCart());
@@ -63,6 +92,33 @@ export default function CheckoutPage() {
 
     void loadProducts();
 
+    try {
+      const rawProfile = window.localStorage.getItem(CHECKOUT_PROFILE_KEY);
+      if (rawProfile) {
+        const profile = JSON.parse(rawProfile) as Partial<CheckoutForm>;
+        setForm((prev) => ({
+          ...prev,
+          name: typeof profile.name === "string" ? profile.name : prev.name,
+          phone: typeof profile.phone === "string" ? profile.phone : prev.phone,
+          address: typeof profile.address === "string" ? profile.address : prev.address,
+          comment: typeof profile.comment === "string" ? profile.comment : prev.comment
+        }));
+      }
+    } catch {
+      // ignore malformed local profile
+    }
+
+    try {
+      let sessionId = window.sessionStorage.getItem(CHECKOUT_SESSION_KEY) || "";
+      if (!sessionId) {
+        sessionId = crypto.randomUUID();
+        window.sessionStorage.setItem(CHECKOUT_SESSION_KEY, sessionId);
+      }
+      setCheckoutSessionId(sessionId);
+    } catch {
+      setCheckoutSessionId(crypto.randomUUID());
+    }
+
     return () => {
       window.removeEventListener("cart-updated", sync);
       window.removeEventListener("storage", sync);
@@ -83,6 +139,24 @@ export default function CheckoutPage() {
     () => viewItems.reduce((sum, item) => sum + item.product.priceRub * item.quantity, 0),
     [viewItems]
   );
+
+  const recommendations = useMemo(() => {
+    const cartIds = new Set(viewItems.map((item) => item.product.id));
+    return products
+      .filter((product) => !cartIds.has(product.id) && (product.stockQty || 0) > 0)
+      .sort((a, b) => a.priceRub - b.priceRub)
+      .slice(0, 3);
+  }, [products, viewItems]);
+
+  useEffect(() => {
+    if (startedEventSent || !checkoutSessionId || viewItems.length === 0) return;
+    setStartedEventSent(true);
+    void trackCheckoutEvent({
+      eventName: "checkout_started",
+      sessionId: checkoutSessionId,
+      payload: { itemsCount: viewItems.length }
+    });
+  }, [checkoutSessionId, viewItems.length, startedEventSent]);
 
   const formatPhone = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -111,25 +185,42 @@ export default function CheckoutPage() {
   const onCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    setFieldErrors({});
     setCreatedOrder(null);
 
+    const nextFieldErrors: FieldErrors = {};
     if (!form.name.trim()) {
-      setError("Укажи имя получателя.");
-      return;
+      nextFieldErrors.name = "Укажи имя получателя.";
     }
 
     if (!form.phone.trim()) {
-      setError("Укажи телефон для связи.");
-      return;
+      nextFieldErrors.phone = "Укажи телефон для связи.";
     }
 
-    if (!isPhoneValid) {
-      setError("Проверь телефон: нужен номер в формате +7 (999) 123-45-67.");
-      return;
+    if (form.phone.trim() && !isPhoneValid) {
+      nextFieldErrors.phone = "Проверь телефон: нужен номер в формате +7 (999) 123-45-67.";
     }
 
     if (!form.address.trim()) {
-      setError("Укажи адрес доставки.");
+      nextFieldErrors.address = "Укажи адрес доставки.";
+    }
+
+    if (!form.consentAccepted) {
+      nextFieldErrors.consent = "Подтвердите согласие на обработку персональных данных.";
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError("Проверьте отмеченные поля формы.");
+      if (nextFieldErrors.name) {
+        nameInputRef.current?.focus();
+      } else if (nextFieldErrors.phone) {
+        phoneInputRef.current?.focus();
+      } else if (nextFieldErrors.address) {
+        addressInputRef.current?.focus();
+      } else if (nextFieldErrors.consent) {
+        consentInputRef.current?.focus();
+      }
       return;
     }
 
@@ -145,14 +236,20 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!form.consentAccepted) {
-      setError("Подтвердите согласие на обработку персональных данных.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const idempotencyKey = crypto.randomUUID();
+      if (checkoutSessionId) {
+        await trackCheckoutEvent({
+          eventName: "checkout_submitted",
+          sessionId: checkoutSessionId,
+          idempotencyKey,
+          payload: {
+            itemsCount: viewItems.length,
+            totalRub
+          }
+        });
+      }
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: {
@@ -177,6 +274,26 @@ export default function CheckoutPage() {
       }
 
       const data = (await response.json()) as { order: CheckoutOrder; paymentUrl?: string };
+      if (checkoutSessionId) {
+        await trackCheckoutEvent({
+          eventName: "order_created",
+          sessionId: checkoutSessionId,
+          idempotencyKey,
+          orderId: data.order.id,
+          payload: {
+            totalRub: data.order.totalRub
+          }
+        });
+      }
+      window.localStorage.setItem(
+        CHECKOUT_PROFILE_KEY,
+        JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          address: form.address.trim(),
+          comment: form.comment.trim()
+        })
+      );
       setCreatedOrder(data.order);
       clearCart();
       setForm(initialForm);
@@ -205,7 +322,11 @@ export default function CheckoutPage() {
       </div>
 
       {isLoading ? <p>Загружаем корзину...</p> : null}
-      {error ? <p className="errorText">{error}</p> : null}
+      {error ? (
+        <p className="errorText" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      ) : null}
 
       <div className="checkoutLayout">
         <section className="card">
@@ -230,6 +351,7 @@ export default function CheckoutPage() {
                   <button
                     className="button ghost"
                     type="button"
+                    aria-label={`Уменьшить количество товара ${product.name}`}
                     onClick={() => updateCartQuantity(product.id, quantity - 1)}
                   >
                     -
@@ -238,6 +360,7 @@ export default function CheckoutPage() {
                   <button
                     className="button ghost"
                     type="button"
+                    aria-label={`Увеличить количество товара ${product.name}`}
                     disabled={quantity >= (product.stockQty || 0)}
                     onClick={() => updateCartQuantity(product.id, quantity + 1)}
                   >
@@ -261,12 +384,33 @@ export default function CheckoutPage() {
               Итого к оплате: <strong>{formatRub(totalRub)}</strong>
             </p>
           </div>
+          {recommendations.length > 0 ? (
+            <div className="checkoutInfo">
+              <h3>Добавьте к образу</h3>
+              <p>Небольшое дополнение к заказу часто покупают вместе.</p>
+              <div className="orderItemsList">
+                {recommendations.map((product) => (
+                  <p key={product.id}>
+                    {product.name} — {formatRub(product.priceRub)}{" "}
+                    <button
+                      className="button ghost"
+                      type="button"
+                      onClick={() => addToCart(product.id, 1)}
+                    >
+                      Добавить
+                    </button>
+                  </p>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </section>
 
         <section className="card">
           <h2>Данные для доставки</h2>
+          <p className="fieldHint">Мы сохраним данные доставки для быстрого повторного оформления.</p>
           {createdOrder ? (
-            <p className="successText">
+            <p className="successText" aria-live="polite">
               Заказ <strong>{createdOrder.orderNumber}</strong> создан на сумму{" "}
               <strong>{formatRub(createdOrder.totalRub)}</strong>.
             </p>
@@ -275,37 +419,74 @@ export default function CheckoutPage() {
             <label className="field">
               <span className="fieldLabel">Имя получателя</span>
               <input
+                ref={nameInputRef}
+                id="checkout-name"
+                autoComplete="name"
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? "checkout-name-error" : undefined}
                 value={form.name}
                 onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
               />
+              {fieldErrors.name ? (
+                <span id="checkout-name-error" className="errorText">
+                  {fieldErrors.name}
+                </span>
+              ) : null}
             </label>
             <label className="field">
               <span className="fieldLabel">Телефон</span>
               <input
+                ref={phoneInputRef}
+                id="checkout-phone"
+                autoComplete="tel"
+                inputMode="tel"
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? "checkout-phone-error" : "checkout-phone-hint"}
                 value={form.phone}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, phone: formatPhone(e.target.value) }))
                 }
               />
-              <span className="fieldHint">Формат: +7 (999) 123-45-67</span>
+              <span id="checkout-phone-hint" className="fieldHint">
+                Формат: +7 (999) 123-45-67
+              </span>
+              {fieldErrors.phone ? (
+                <span id="checkout-phone-error" className="errorText">
+                  {fieldErrors.phone}
+                </span>
+              ) : null}
             </label>
             <label className="field">
               <span className="fieldLabel">Адрес доставки</span>
               <textarea
+                ref={addressInputRef}
+                id="checkout-address"
+                autoComplete="street-address"
+                aria-invalid={Boolean(fieldErrors.address)}
+                aria-describedby={fieldErrors.address ? "checkout-address-error" : undefined}
                 value={form.address}
                 onChange={(e) => setForm((prev) => ({ ...prev, address: e.target.value }))}
               />
+              {fieldErrors.address ? (
+                <span id="checkout-address-error" className="errorText">
+                  {fieldErrors.address}
+                </span>
+              ) : null}
             </label>
             <label className="field">
               <span className="fieldLabel">Комментарий (опционально)</span>
               <textarea
+                autoComplete="off"
                 value={form.comment}
                 onChange={(e) => setForm((prev) => ({ ...prev, comment: e.target.value }))}
               />
             </label>
-            <label className="consentRow">
+            <label className={`consentRow ${fieldErrors.consent ? "consentRowError" : ""}`}>
               <input
+                ref={consentInputRef}
                 type="checkbox"
+                aria-invalid={Boolean(fieldErrors.consent)}
+                aria-describedby={fieldErrors.consent ? "checkout-consent-error" : undefined}
                 checked={form.consentAccepted}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, consentAccepted: e.target.checked }))
@@ -323,6 +504,11 @@ export default function CheckoutPage() {
                 .
               </span>
             </label>
+            {fieldErrors.consent ? (
+              <p id="checkout-consent-error" className="errorText">
+                {fieldErrors.consent}
+              </p>
+            ) : null}
             <button
               className="button primary"
               type="submit"

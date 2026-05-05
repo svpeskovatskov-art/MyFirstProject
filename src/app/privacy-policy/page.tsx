@@ -8,7 +8,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main className="page container section">
       <h1>Политика конфиденциальности</h1>
-      <p className="errorText">Черновик документа. Требуется проверка юристом.</p>
+      <p className="warningText">Текст проходит финальную юридическую вычитку.</p>
       <p>
         Мы обрабатываем персональные данные только для оформления и исполнения заказов, связи с
         покупателем и соблюдения требований законодательства.

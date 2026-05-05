@@ -382,4 +382,7 @@ Stretch (если остается время):
 - `2026-05-04` — `E3-T07 Поиск заказов в админке` — `Добавлен поиск по номеру/имени/телефону/ID в списке заказов` — `local changes`
 - `2026-05-04` — `E3-T08 Модель переходов статусов` — `Ограничены переходы статусов на UI и сервере по допустимым сценариям` — `local changes`
 - `2026-05-04` — `E3-T09 История изменений статуса` — `Добавлена таблица и отображение истории смены статусов заказа` — `local changes`
+- `2026-05-05` — `UX audit: Checkout field-level validation + a11y` — `Добавлены field-level ошибки, aria-invalid/aria-describedby, role=alert и фокус на первое невалидное поле в /checkout` — `local changes`
+- `2026-05-05` — `UX audit: UI consistency + legal tone` — `Унифицированы кнопки (inline-flex hit area), добавлен warning-стиль и обновлен тон legal-страниц` — `local changes`
+- `2026-05-05` — `UX audit: Success next steps + mobile nav` — `Улучшен post-purchase блок на success, добавлена мобильная навигация и переходы на Link` — `local changes`
 - `YYYY-MM-DD` — `<ID/название задачи>` — `<что сделано>` — `<ссылка на PR/commit>`

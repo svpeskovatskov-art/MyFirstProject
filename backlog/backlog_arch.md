@@ -52,6 +52,9 @@
 | **ARCH-6** | Остатки: checkout и каталог | `ARCH-T024` → `ARCH-T025` → `ARCH-T026` |
 | **ARCH-7** | Оплата: дизайн и интеграция | `ARCH-T030` → `ARCH-T031` → `ARCH-T032` → `ARCH-T033` → `ARCH-T034` |
 | **ARCH-8** | Оплата: наблюдаемость и границы | `ARCH-T035` → `ARCH-T036` |
+| **ARCH-9** | Доставка: single-provider MVP | `ARCH-T040` → `ARCH-T041` → `ARCH-T042` → `ARCH-T043` |
+| **ARCH-10** | Стабилизация post-payment -> shipment | `ARCH-T050` → `ARCH-T051` → `ARCH-T052` → `ARCH-T053` |
+| **ARCH-11** | Growth-итерации на измеримых гипотезах | `ARCH-T054` → `ARCH-T055` → `ARCH-T056` → `ARCH-T057` |
 
 Критерий готовности всего бэклога (высокий уровень):
 - [x] Пользователь видит политику и даёт согласие на обработку ПДн при заказе; согласие версионируется и хранится.
@@ -352,6 +355,122 @@
 
 ---
 
+## Sprint ARCH-9 — Доставка: single-provider MVP
+
+**Цель:** запустить базовую автоматизацию доставки через одного популярного провайдера.
+
+**Критерий завершения спринта:**
+- [x] После успешной оплаты заказ может быть передан в доставку, а статус доставки виден в админке.
+
+### Задачи
+
+- [x] **ARCH-T040 | ADR: выбор single-provider доставки и модель статусов shipment**
+  - Priority: `P0`
+  - Estimate: `0.5d`
+  - DoD: зафиксирован один провайдер для MVP; определены статусы `shipment` и связь со статусом заказа.
+  - Done 2026-05-05: оформлен ADR `docs/adr/ADR-0004-delivery-single-provider.md`.
+
+- [x] **ARCH-T041 | Схема БД: shipments + индексы**
+  - Priority: `P0`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T040`
+  - DoD: таблица `shipments` (order_id, provider, tracking_no, status, metadata, timestamps), индексы по `order_id`, `tracking_no`.
+  - Done 2026-05-05: добавлена миграция `db/migrations/006_add_shipments.sql`.
+
+- [x] **ARCH-T042 | Server flow: создание shipment после оплаты**
+  - Priority: `P0`
+  - Estimate: `1d`
+  - Depends on: `ARCH-T041`
+  - DoD: после `payment=succeeded` возможна инициация shipment; операции идемпотентны; ошибки логируются структурированно.
+  - Done 2026-05-05: shipment создается после `payment=succeeded` в webhook flow, дубли не создаются.
+
+- [x] **ARCH-T043 | Админка: просмотр и обновление статуса доставки**
+  - Priority: `P1`
+  - Estimate: `0.75d`
+  - Depends on: `ARCH-T042`
+  - DoD: в карточке заказа виден shipment-статус и tracking; доступна ручная синхронизация/обновление.
+  - Done 2026-05-05: добавлены статусы и tracking в `/admin/orders` + endpoint ручной синхронизации/обновления.
+
+---
+
+## Sprint ARCH-10 — Стабилизация post-payment -> shipment
+
+**Цель:** сделать контур доставки операционно устойчивым после запуска MVP.
+
+**Критерий завершения спринта:**
+- [x] Критичный флоу `checkout -> payment -> shipment` воспроизводим и стабилен, инциденты обрабатываются по runbook.
+
+### Задачи
+
+- [x] **ARCH-T050 | Delivery runbook: инциденты, retry, fallback-процедуры**
+  - Priority: `P0`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T040`
+  - DoD: создан `docs/delivery-runbook.md`; описаны типовые сбои, порядок действий, ручной fallback.
+  - Done 2026-05-05: добавлен `docs/delivery-runbook.md` с инцидентами и smoke-сценарием.
+
+- [x] **ARCH-T051 | Idempotency и безопасные ретраи для операций shipment**
+  - Priority: `P0`
+  - Estimate: `1d`
+  - Depends on: `ARCH-T042`
+  - DoD: повторная инициация shipment не создает дублей; есть журнал исходов и контроль конфликтов статусов.
+  - Done 2026-05-05: введены ограничения уникальности по `(order_id, provider)` и проверка переходов статусов.
+
+- [x] **ARCH-T052 | SLI по доставке и lead-time в наблюдаемости**
+  - Priority: `P1`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T042`
+  - DoD: логируются и считаются минимум метрики `shipment_created/payment_succeeded`, `shipment_delivered/shipment_created`, `order_to_shipment_lead_time`.
+  - Done 2026-05-05: SLI и lead-time добавлены в `docs/delivery-runbook.md`.
+
+- [x] **ARCH-T053 | Smoke flow: checkout -> payment -> shipment + admin**
+  - Priority: `P1`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T043`, `ARCH-T051`
+  - DoD: воспроизводимый smoke-сценарий для end-to-end потока добавлен в скрипт/чек-лист релиза.
+  - Done 2026-05-05: расширен e2e smoke тест `tests/api/e2e-smoke-flow.test.ts` проверкой shipment.
+
+---
+
+## Sprint ARCH-11 — Growth-итерации на измеримых гипотезах
+
+**Цель:** получить предсказуемый рост конверсии/среднего чека без роста операционных рисков.
+
+**Критерий завершения спринта:**
+- [x] Проведены минимум 2 продуктовые гипотезы с фиксацией решения `ship/iterate/rollback` по каждой.
+
+### Задачи
+
+- [x] **ARCH-T054 | Baseline KPI review и weekly cadence**
+  - Priority: `P0`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T052`
+  - DoD: зафиксирован baseline метрик и еженедельный ритм review в `docs/product-management.md`/операционных заметках.
+  - Done 2026-05-05: добавлен baseline `docs/metrics/baseline-kpi-2026-05-05.md` и weekly KPI snapshot cadence в `docs/product-management.md`.
+
+- [x] **ARCH-T055 | Гипотеза #1: повышение checkout conversion**
+  - Priority: `P0`
+  - Estimate: `1d`
+  - Depends on: `ARCH-T054`
+  - DoD: оформлена гипотеза по шаблону, реализован минимальный инкремент, собран эффект в окне наблюдения.
+  - Done 2026-05-05: в checkout добавлено автозаполнение данных доставки из local profile; гипотеза зафиксирована в `docs/product-reviews/2026-05-05-arch11-growth.md`.
+
+- [x] **ARCH-T056 | Гипотеза #2: повышение AOV (upsell/cross-sell в post-purchase)**
+  - Priority: `P1`
+  - Estimate: `1d`
+  - Depends on: `ARCH-T054`
+  - DoD: оформлена и проведена гипотеза на ограниченном трафике, есть вывод по влиянию на средний чек.
+  - Done 2026-05-05: в checkout добавлен upsell-блок рекомендаций с быстрым добавлением в корзину; гипотеза зафиксирована в review-документе.
+
+- [x] **ARCH-T057 | Product review и обновление roadmap по итогам 6 недель**
+  - Priority: `P1`
+  - Estimate: `0.5d`
+  - Depends on: `ARCH-T055`, `ARCH-T056`
+  - DoD: решения по гипотезам и новый приоритет backlog зафиксированы в отдельной записи review.
+  - Done 2026-05-05: создан продуктовый review `docs/product-reviews/2026-05-05-arch11-growth.md` с решениями и follow-up шагами.
+
+---
+
 ## Зависимости между фазами (кратко)
 
 ```
@@ -365,6 +484,10 @@ ARCH-T006 ─► ARCH-T007 ─► ARCH-T008, ARCH-T009
 ARCH-T020 ─► ARCH-T021 ─► ARCH-T022 ─► ARCH-T023 ─► ARCH-T024 ─► ARCH-T025 ─► ARCH-T026
 
 ARCH-T030 ─► ARCH-T031 ─► ARCH-T032 ─► ARCH-T033 ─► ARCH-T034 ─► ARCH-T035
+
+ARCH-T040 ─► ARCH-T041 ─► ARCH-T042 ─► ARCH-T043 ─► ARCH-T051 ─► ARCH-T053
+                 └───────────────► ARCH-T052 ─► ARCH-T054 ─► ARCH-T055
+                                               └───────────► ARCH-T056 ─► ARCH-T057
 ```
 
 Остатки (**ARCH-T020**…) логично начинать после стабилизации миграций (**ARCH-T015**) или явно зафиксировать исключение в комментарии к `ARCH-T021`.

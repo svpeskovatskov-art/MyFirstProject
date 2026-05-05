@@ -49,7 +49,7 @@ export const runMigrations = (db: MigrationDb, migrationsDir: string) => {
     const sql = fs.readFileSync(path.join(migrationsDir, filename), "utf-8");
     const tx = db.transaction(() => {
       db.exec(sql);
-      db.prepare("INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)")
+      db.prepare("INSERT OR IGNORE INTO schema_migrations (filename, applied_at) VALUES (?, ?)")
         .run(filename, Date.now());
     });
     tx();
