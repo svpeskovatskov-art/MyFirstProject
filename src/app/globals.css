@@ -291,6 +291,27 @@ a:focus-visible {
   gap: 8px;
 }
 
+.consentRow {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: start;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #faf6f2;
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.consentRow input {
+  margin-top: 2px;
+}
+
+.consentRow span {
+  font-size: 14px;
+}
+
 .cardImage {
   width: 100%;
   height: 180px;
@@ -419,6 +440,49 @@ a:focus-visible {
   border-top: 1px solid var(--line);
   margin-top: 10px;
   padding-top: 10px;
+}
+
+.catalogTableWrap {
+  overflow: auto;
+}
+
+.catalogTable {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 980px;
+}
+
+.catalogTable th,
+.catalogTable td {
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  padding: 8px;
+}
+
+.catalogTable input,
+.catalogTable textarea {
+  width: 100%;
+  border: 1px solid #d9cdc4;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  background: #fff;
+}
+
+.catalogTable textarea {
+  min-height: 68px;
+  resize: vertical;
+  margin-top: 6px;
+}
+
+.newProductRow {
+  background: #faf6f2;
+}
+
+.rowActions {
+  display: grid;
+  gap: 6px;
 }
 
 .checkoutTop {

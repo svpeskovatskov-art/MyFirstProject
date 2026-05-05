@@ -303,7 +303,7 @@ export default function CheckoutPage() {
                 onChange={(e) => setForm((prev) => ({ ...prev, comment: e.target.value }))}
               />
             </label>
-            <label className="checkboxRow">
+            <label className="consentRow">
               <input
                 type="checkbox"
                 checked={form.consentAccepted}
@@ -311,15 +311,17 @@ export default function CheckoutPage() {
                   setForm((prev) => ({ ...prev, consentAccepted: e.target.checked }))
                 }
               />
-              Я согласен на обработку персональных данных в соответствии с{" "}
-              <Link className="linkAccent" href="/privacy-policy">
-                Политикой конфиденциальности
-              </Link>{" "}
-              и{" "}
-              <Link className="linkAccent" href="/personal-data-consent">
-                Согласием на обработку ПДн
-              </Link>
-              .
+              <span>
+                Я согласен на обработку персональных данных в соответствии с{" "}
+                <Link className="linkAccent" href="/privacy-policy">
+                  Политикой конфиденциальности
+                </Link>{" "}
+                и{" "}
+                <Link className="linkAccent" href="/personal-data-consent">
+                  Согласием на обработку ПДн
+                </Link>
+                .
+              </span>
             </label>
             <button
               className="button primary"
