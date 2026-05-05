@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCheckoutEvent, isCheckoutEventName } from "@/lib/checkout-events";
+import { createCheckoutEvent, isCheckoutEventName, listDailyCheckoutFunnel } from "@/lib/checkout-events";
 import { logError, logInfo } from "@/lib/observability";
 
 export const runtime = "nodejs";
@@ -44,4 +44,16 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: "Не удалось записать событие checkout." }, { status: 400 });
   }
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const rawDays = Number(searchParams.get("days") || 14);
+  if (!Number.isFinite(rawDays) || rawDays <= 0) {
+    return NextResponse.json({ error: "Параметр days должен быть числом больше 0." }, { status: 400 });
+  }
+
+  const days = Math.min(Math.floor(rawDays), 90);
+  const funnel = listDailyCheckoutFunnel(days);
+  return NextResponse.json({ days, funnel });
 }

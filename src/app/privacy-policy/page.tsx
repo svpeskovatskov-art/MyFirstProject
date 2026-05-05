@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LEGAL_COPY } from "@/lib/legal-copy";
 
 export const metadata: Metadata = {
   title: "Политика конфиденциальности"
@@ -7,24 +8,11 @@ export const metadata: Metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <main className="page container section">
-      <h1>Политика конфиденциальности</h1>
-      <p className="warningText">Текст проходит финальную юридическую вычитку.</p>
-      <p>
-        Мы обрабатываем персональные данные только для оформления и исполнения заказов, связи с
-        покупателем и соблюдения требований законодательства.
-      </p>
-      <p>
-        Состав данных: имя, телефон, адрес доставки, комментарий к заказу, история статусов заказа
-        и технические данные согласия на обработку ПДн.
-      </p>
-      <p>
-        Актуальная карта данных и сроки хранения описаны во внутреннем документе
-        `docs/compliance/pdn-inventory.md`.
-      </p>
-      <p>
-        Сроки хранения и порядок анонимизации заказов определены во внутреннем документе
-        `docs/compliance/retention.md`.
-      </p>
+      <h1>{LEGAL_COPY.privacy.title}</h1>
+      <p className="warningText">{LEGAL_COPY.statusNote}</p>
+      {LEGAL_COPY.privacy.paragraphs.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
     </main>
   );
 }

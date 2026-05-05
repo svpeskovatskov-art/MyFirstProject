@@ -500,6 +500,36 @@ a:focus-visible {
   align-items: center;
 }
 
+.checkoutSteps {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkoutStep {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.checkoutStepDone {
+  border-color: #b7d8c1;
+  color: #2f6c45;
+  background: #eef9f1;
+}
+
+.checkoutStepActive {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  background: #f7eee8;
+}
+
 .checkoutLayout {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
@@ -543,6 +573,25 @@ a:focus-visible {
 
 .checkoutInfo h3 {
   margin: 0 0 6px;
+  color: var(--text);
+}
+
+.checkoutUpsell {
+  margin-top: 10px;
+  border: 1px dashed #d7c8bc;
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--muted);
+}
+
+.checkoutUpsell summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.checkoutUpsell h3 {
+  margin: 8px 0 6px;
   color: var(--text);
 }
 

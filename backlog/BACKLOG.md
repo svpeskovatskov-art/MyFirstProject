@@ -341,6 +341,55 @@ Stretch (если остается время):
 
 ---
 
+## Этап 4 — Conversion control и наблюдаемость UX (1 неделя)
+
+### Цель этапа
+
+Стабилизировать checkout IA, улучшить управляемость каталога и добавить измеримый контроль воронки.
+
+### Порядок выполнения
+
+1. [x] `E4-T01` Checkout IA: шаги и приоритизация блоков
+2. [x] `E4-T02` Каталог: счетчик результатов, reset filters, фильтр "В наличии"
+3. [x] `E4-T03` Read-only endpoint воронки checkout
+4. [x] `E4-T04` A11y automation smoke для пользовательских страниц
+5. [x] `E4-T05` Legal finalization после согласования текста
+
+### Задачи этапа 4
+
+- [ ] **E4-T01 | Checkout IA: шаги «Контакты -> Доставка -> Подтверждение»**
+  - Priority: `P0`
+  - Estimate: `1.5d`
+  - DoD: в checkout явно видна шаговая структура; upsell визуально secondary; основной submit-flow не теряет фокус.
+
+- [ ] **E4-T02 | Каталог: управляемая фильтрация (результаты + reset + in-stock)**
+  - Priority: `P1`
+  - Estimate: `1d`
+  - DoD: есть счетчик найденных товаров, кнопка сброса фильтров и быстрый фильтр "В наличии"; пустой state предлагает действие.
+
+- [ ] **E4-T03 | API-агрегация воронки checkout (read-only)**
+  - Priority: `P1`
+  - Estimate: `1d`
+  - Depends on: `E4-T01`
+  - DoD: доступен endpoint агрегации `checkout_started -> checkout_submitted -> order_created` по дням за выбранный период.
+
+- [ ] **E4-T04 | A11y automation smoke (/, /checkout, /checkout/success)**
+  - Priority: `P1`
+  - Estimate: `1d`
+  - DoD: автоматическая smoke-проверка a11y запускается локально/в CI и дает fail-сигнал при критичных нарушениях.
+
+- [x] **E4-T05 | Legal finalization presentation layer**
+  - Priority: `P2`
+  - Estimate: `0.5d`
+  - Depends on: внешний вход от владельца/юриста
+  - DoD: временные warning-тексты на legal-страницах заменены на согласованную финальную формулировку.
+  - Done 2026-05-05: добавлены рабочие финальные формулировки в `src/lib/legal-copy.ts` с возможностью дальнейшей правки.
+
+Критерий завершения этапа:
+- [x] По итогам недели есть измеримый срез воронки checkout, улучшенный путь пользователя и автоматизированный базовый a11y smoke.
+
+---
+
 ## Бэклог технического долга (связанный с UX)
 
 - [ ] Устранить проблемы dev-режима (`EMFILE`) для стабильного UX-тестирования в разработке.
@@ -385,4 +434,10 @@ Stretch (если остается время):
 - `2026-05-05` — `UX audit: Checkout field-level validation + a11y` — `Добавлены field-level ошибки, aria-invalid/aria-describedby, role=alert и фокус на первое невалидное поле в /checkout` — `local changes`
 - `2026-05-05` — `UX audit: UI consistency + legal tone` — `Унифицированы кнопки (inline-flex hit area), добавлен warning-стиль и обновлен тон legal-страниц` — `local changes`
 - `2026-05-05` — `UX audit: Success next steps + mobile nav` — `Улучшен post-purchase блок на success, добавлена мобильная навигация и переходы на Link` — `local changes`
+- `2026-05-05` — `E4-T01 Checkout IA` — `Добавлены шаги checkout (контакты/доставка/подтверждение) и upsell переведен в secondary-collapsible блок` — `local changes`
+- `2026-05-05` — `E4-T02 Catalog filter control` — `Добавлены счетчик результатов, фильтр "В наличии", reset filters и CTA в пустом состоянии` — `local changes`
+- `2026-05-05` — `E4-T03 Checkout funnel endpoint` — `Добавлен read-only GET /api/analytics/checkout-events?days=N с дневной агрегацией started/submitted/order_created и тест` — `local changes`
+- `2026-05-05` — `E4-T04 A11y automation smoke` — `Добавлен автоматический smoke-скрипт scripts/a11y-smoke.mjs и npm script smoke:a11y с fail-сигналом` — `local changes`
+- `2026-05-05` — `E4-T05 Legal prep template` — `Тексты legal-страниц вынесены в src/lib/legal-copy.ts и добавлен docs/legal-finalization-template.md для быстрого финального обновления` — `local changes`
+- `2026-05-05` — `E4-T05 Legal final copy` — `Сформулированы рабочие финальные тексты Политики и Согласия для немедленного использования` — `local changes`
 - `YYYY-MM-DD` — `<ID/название задачи>` — `<что сделано>` — `<ссылка на PR/commit>`

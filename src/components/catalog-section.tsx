@@ -17,6 +17,7 @@ const badgeLabel = (product: Product) => {
 export default function CatalogSection({ products }: Props) {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortMode, setSortMode] = useState<"newest" | "priceAsc" | "priceDesc">("newest");
+  const [inStockOnly, setInStockOnly] = useState(false);
 
   const categories = useMemo(() => {
     return ["all", ...Array.from(new Set(products.map((product) => product.category)))];
@@ -27,17 +28,26 @@ export default function CatalogSection({ products }: Props) {
       categoryFilter === "all"
         ? [...products]
         : products.filter((product) => product.category === categoryFilter);
+    const stockFiltered = inStockOnly
+      ? filtered.filter((product) => (product.stockQty || 0) > 0)
+      : filtered;
 
     if (sortMode === "priceAsc") {
-      filtered.sort((a, b) => a.priceRub - b.priceRub);
+      stockFiltered.sort((a, b) => a.priceRub - b.priceRub);
     } else if (sortMode === "priceDesc") {
-      filtered.sort((a, b) => b.priceRub - a.priceRub);
+      stockFiltered.sort((a, b) => b.priceRub - a.priceRub);
     } else {
-      filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      stockFiltered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     }
 
-    return filtered;
-  }, [products, categoryFilter, sortMode]);
+    return stockFiltered;
+  }, [products, categoryFilter, sortMode, inStockOnly]);
+
+  const resetFilters = () => {
+    setCategoryFilter("all");
+    setSortMode("newest");
+    setInStockOnly(false);
+  };
 
   return (
     <section id="catalog" className="container section">
@@ -64,11 +74,27 @@ export default function CatalogSection({ products }: Props) {
             <option value="priceDesc">Сначала дороже</option>
           </select>
         </label>
+        <label className="field compactField">
+          <span className="fieldLabel">Наличие</span>
+          <select value={inStockOnly ? "inStock" : "all"} onChange={(e) => setInStockOnly(e.target.value === "inStock")}>
+            <option value="all">Все товары</option>
+            <option value="inStock">Только в наличии</option>
+          </select>
+        </label>
+        <button className="button ghost" type="button" onClick={resetFilters}>
+          Сбросить фильтры
+        </button>
       </div>
+      <p className="fieldHint">
+        Найдено товаров: <strong>{visibleProducts.length}</strong>
+      </p>
 
       {visibleProducts.length === 0 ? (
         <div className="emptyState">
           <p>По выбранным фильтрам товары не найдены.</p>
+          <button className="button ghost" type="button" onClick={resetFilters}>
+            Показать все товары
+          </button>
         </div>
       ) : null}
 

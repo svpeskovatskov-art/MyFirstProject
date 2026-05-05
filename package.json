@@ -9,6 +9,7 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:a11y": "node scripts/a11y-smoke.mjs",
     "smoke:lite": "node scripts/smoke-lite.mjs",
     "release:check": "npm run build && npm test && npm run smoke:lite",
     "backup:db": "node scripts/backup-db.mjs"

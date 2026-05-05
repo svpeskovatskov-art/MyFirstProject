@@ -320,6 +320,11 @@ export default function CheckoutPage() {
           На главную
         </Link>
       </div>
+      <ol className="checkoutSteps" aria-label="Шаги оформления заказа">
+        <li className="checkoutStep checkoutStepDone">1. Контакты</li>
+        <li className="checkoutStep checkoutStepActive">2. Доставка</li>
+        <li className="checkoutStep">3. Подтверждение</li>
+      </ol>
 
       {isLoading ? <p>Загружаем корзину...</p> : null}
       {error ? (
@@ -385,7 +390,8 @@ export default function CheckoutPage() {
             </p>
           </div>
           {recommendations.length > 0 ? (
-            <div className="checkoutInfo">
+            <details className="checkoutUpsell">
+              <summary>Добавить к заказу (необязательно)</summary>
               <h3>Добавьте к образу</h3>
               <p>Небольшое дополнение к заказу часто покупают вместе.</p>
               <div className="orderItemsList">
@@ -402,7 +408,7 @@ export default function CheckoutPage() {
                   </p>
                 ))}
               </div>
-            </div>
+            </details>
           ) : null}
         </section>
 
