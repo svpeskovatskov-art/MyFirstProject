@@ -8,7 +8,9 @@ type ProductRow = {
   description: string;
   price_rub: number;
   image_url: string | null;
+  stock_qty: number;
   bestseller: number;
+  created_at: number;
 };
 
 const toProduct = (row: ProductRow): Product => ({
@@ -18,7 +20,10 @@ const toProduct = (row: ProductRow): Product => ({
   description: row.description,
   priceRub: row.price_rub,
   imageUrl: row.image_url,
-  bestseller: Boolean(row.bestseller)
+  stockQty: row.stock_qty,
+  bestseller: Boolean(row.bestseller),
+  createdAt: row.created_at,
+  isNew: Date.now() - row.created_at < 1000 * 60 * 60 * 24 * 14
 });
 
 export const ensureSeedProducts = () => {
@@ -29,8 +34,8 @@ export const ensureSeedProducts = () => {
   if (row.count > 0) return;
 
   const insert = db.prepare(`
-    INSERT INTO products (id, name, category, description, price_rub, image_url, bestseller, created_at)
-    VALUES (@id, @name, @category, @description, @priceRub, @imageUrl, @bestseller, @createdAt)
+    INSERT INTO products (id, name, category, description, price_rub, image_url, stock_qty, bestseller, created_at)
+    VALUES (@id, @name, @category, @description, @priceRub, @imageUrl, @stockQty, @bestseller, @createdAt)
   `);
 
   const now = Date.now();
@@ -43,6 +48,7 @@ export const ensureSeedProducts = () => {
         description: product.description,
         priceRub: product.priceRub,
         imageUrl: product.imageUrl ?? null,
+        stockQty: Math.max(Math.floor(product.stockQty ?? 10), 0),
         bestseller: product.bestseller ? 1 : 0,
         createdAt: now + index
       });
@@ -57,7 +63,7 @@ export const listProducts = (): Product[] => {
 
   const rows = db
     .prepare(
-      "SELECT id, name, category, description, price_rub, image_url, bestseller FROM products ORDER BY created_at DESC"
+      "SELECT id, name, category, description, price_rub, image_url, stock_qty, bestseller, created_at FROM products ORDER BY created_at DESC"
     )
     .all() as ProductRow[];
 
@@ -70,8 +76,8 @@ export const createProduct = (input: Omit<Product, "id">): Product => {
 
   db.prepare(
     `
-    INSERT INTO products (id, name, category, description, price_rub, image_url, bestseller, created_at)
-    VALUES (@id, @name, @category, @description, @priceRub, @imageUrl, @bestseller, @createdAt)
+    INSERT INTO products (id, name, category, description, price_rub, image_url, stock_qty, bestseller, created_at)
+    VALUES (@id, @name, @category, @description, @priceRub, @imageUrl, @stockQty, @bestseller, @createdAt)
   `
   ).run({
     id,
@@ -80,6 +86,7 @@ export const createProduct = (input: Omit<Product, "id">): Product => {
     description: input.description,
     priceRub: input.priceRub,
     imageUrl: input.imageUrl ?? null,
+    stockQty: Math.max(Math.floor(input.stockQty ?? 10), 0),
     bestseller: input.bestseller ? 1 : 0,
     createdAt
   });
@@ -108,6 +115,7 @@ export const updateProduct = (
           description = @description,
           price_rub = @priceRub,
           image_url = @imageUrl,
+          stock_qty = @stockQty,
           bestseller = @bestseller
       WHERE id = @id
     `
@@ -119,6 +127,7 @@ export const updateProduct = (
       description: input.description,
       priceRub: input.priceRub,
       imageUrl: input.imageUrl ?? null,
+      stockQty: Math.max(Math.floor(input.stockQty ?? 0), 0),
       bestseller: input.bestseller ? 1 : 0
     });
 
@@ -126,7 +135,7 @@ export const updateProduct = (
 
   const row = db
     .prepare(
-      "SELECT id, name, category, description, price_rub, image_url, bestseller FROM products WHERE id = ?"
+      "SELECT id, name, category, description, price_rub, image_url, stock_qty, bestseller, created_at FROM products WHERE id = ?"
     )
     .get(id) as ProductRow | undefined;
 
@@ -145,9 +154,17 @@ export const setBestseller = (
 
   const row = db
     .prepare(
-      "SELECT id, name, category, description, price_rub, image_url, bestseller FROM products WHERE id = ?"
+      "SELECT id, name, category, description, price_rub, image_url, stock_qty, bestseller, created_at FROM products WHERE id = ?"
     )
     .get(id) as ProductRow | undefined;
 
   return row ? toProduct(row) : null;
+};
+
+export const findProductStockRows = (ids: string[]) => {
+  if (ids.length === 0) return [];
+  const placeholders = ids.map(() => "?").join(", ");
+  return db
+    .prepare(`SELECT id, name, price_rub, stock_qty FROM products WHERE id IN (${placeholders})`)
+    .all(...ids) as Array<{ id: string; name: string; price_rub: number; stock_qty: number }>;
 };

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAuthResponse, verifyAdminPassword } from "@/lib/admin-auth";
+import { createAuthResponse, verifyAdminCredentials } from "@/lib/admin-auth";
 
 export const runtime = "nodejs";
 
@@ -37,8 +37,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json()) as { password?: string };
-  if (!body.password || !verifyAdminPassword(body.password)) {
+  const body = (await request.json()) as { username?: string; password?: string };
+  const session =
+    body.username && body.password ? verifyAdminCredentials(body.username, body.password) : null;
+  if (!session) {
     const state = attempts.get(key);
     if (!state || now - state.windowStartedAt > WINDOW_MS) {
       attempts.set(key, { count: 1, windowStartedAt: now, blockedUntil: 0 });
@@ -54,5 +56,5 @@ export async function POST(request: Request) {
   }
 
   attempts.delete(key);
-  return createAuthResponse();
+  return createAuthResponse(session, request);
 }

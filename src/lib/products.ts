@@ -6,6 +6,9 @@ export type Product = {
   priceRub: number;
   bestseller?: boolean;
   imageUrl?: string | null;
+  stockQty?: number;
+  createdAt?: number;
+  isNew?: boolean;
 };
 
 export const initialProducts: Product[] = [

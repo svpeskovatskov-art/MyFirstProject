@@ -40,9 +40,36 @@ Caddy автоматически выпустит и продлит SSL-серт
 Создай `.env.local` на сервере:
 
 ```bash
-ADMIN_PASSWORD=very_strong_password
+ADMIN_USER_1_USERNAME=owner
+ADMIN_USER_1_PASSWORD=very_strong_password
+ADMIN_USER_2_USERNAME=manager
+ADMIN_USER_2_PASSWORD=second_strong_password
+ADMIN_SESSION_SECRET=very_long_random_secret
+PAYMENT_WEBHOOK_SECRET=very_long_payment_webhook_secret
 NEXT_PUBLIC_ADMIN_PATH=/your-hidden-admin-path
 ```
+
+Для тестового mock-провайдера webhook подпись проверяется через `PAYMENT_WEBHOOK_SECRET`.
+
+## 4.1) Что мониторить после релиза
+
+- `checkout.error` — рост ошибок оформления.
+- `payment.webhook.error` — проблемы в подписи/обработке webhook.
+- `admin.order.update_status.error` — ошибки оператора/бизнес-логики.
+- Базовые SLI и интерпретация — в `docs/payments-runbook.md`.
+
+## 4.2) Release gate перед выкладкой
+
+Перед деплоем обязательно выполнить:
+
+```bash
+npm run release:check
+```
+
+Состав gate:
+- `npm run build`
+- `npm test`
+- `npm run smoke:lite`
 
 ## 5) Резервные копии БД
 

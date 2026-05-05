@@ -1,14 +1,23 @@
 import { NextResponse } from "next/server";
-import { isAuthorizedRequest } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/admin-api";
 import { listOrders } from "@/lib/order-repository";
+import { logAdminAction } from "@/lib/admin-audit";
+import { logInfo } from "@/lib/observability";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
+  logAdminAction({ session: auth, action: "order.list", entityType: "order" });
   const orders = listOrders(100);
+  logInfo({
+    event: "admin.orders.list",
+    adminUserId: auth.userId,
+    count: orders.length
+  });
   return NextResponse.json({ orders });
 }

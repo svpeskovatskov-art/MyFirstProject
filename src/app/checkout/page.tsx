@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CartItem, clearCart, readCart, updateCartQuantity } from "@/lib/cart-storage";
 import { Product, formatRub } from "@/lib/products";
 
@@ -18,16 +19,19 @@ type CheckoutForm = {
   phone: string;
   address: string;
   comment: string;
+  consentAccepted: boolean;
 };
 
 const initialForm: CheckoutForm = {
   name: "",
   phone: "",
   address: "",
-  comment: ""
+  comment: "",
+  consentAccepted: false
 };
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [products, setProducts] = useState<CheckoutProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -80,6 +84,30 @@ export default function CheckoutPage() {
     [viewItems]
   );
 
+  const formatPhone = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    if (digits.length === 0) return "";
+    const normalized = digits.startsWith("7")
+      ? digits
+      : digits.startsWith("8")
+        ? `7${digits.slice(1)}`
+        : `7${digits}`;
+
+    const d = normalized.slice(1);
+    let result = "+7";
+    if (d.length > 0) result += ` (${d.slice(0, 3)}`;
+    if (d.length >= 3) result += ")";
+    if (d.length > 3) result += ` ${d.slice(3, 6)}`;
+    if (d.length > 6) result += `-${d.slice(6, 8)}`;
+    if (d.length > 8) result += `-${d.slice(8, 10)}`;
+    return result;
+  };
+
+  const normalizedPhoneDigits = form.phone.replace(/\D/g, "");
+  const isPhoneValid =
+    normalizedPhoneDigits.length === 11 &&
+    (normalizedPhoneDigits.startsWith("7") || normalizedPhoneDigits.startsWith("8"));
+
   const onCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -95,6 +123,11 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (!isPhoneValid) {
+      setError("Проверь телефон: нужен номер в формате +7 (999) 123-45-67.");
+      return;
+    }
+
     if (!form.address.trim()) {
       setError("Укажи адрес доставки.");
       return;
@@ -102,6 +135,18 @@ export default function CheckoutPage() {
 
     if (viewItems.length === 0) {
       setError("Корзина пустая. Добавь товары, чтобы оформить заказ.");
+      return;
+    }
+    const insufficientItem = viewItems.find((item) => item.quantity > (item.product.stockQty || 0));
+    if (insufficientItem) {
+      setError(
+        `Товар «${insufficientItem.product.name}» доступен в количестве ${insufficientItem.product.stockQty || 0} шт.`
+      );
+      return;
+    }
+
+    if (!form.consentAccepted) {
+      setError("Подтвердите согласие на обработку персональных данных.");
       return;
     }
 
@@ -119,7 +164,10 @@ export default function CheckoutPage() {
           items: viewItems.map((item) => ({
             productId: item.product.id,
             quantity: item.quantity
-          }))
+          })),
+          consent: {
+            accepted: form.consentAccepted
+          }
         })
       });
 
@@ -128,11 +176,18 @@ export default function CheckoutPage() {
         throw new Error(data.error || "Не удалось оформить заказ.");
       }
 
-      const data = (await response.json()) as { order: CheckoutOrder };
+      const data = (await response.json()) as { order: CheckoutOrder; paymentUrl?: string };
       setCreatedOrder(data.order);
       clearCart();
       setForm(initialForm);
       setCart([]);
+      if (data.paymentUrl) {
+        window.location.href = data.paymentUrl;
+      } else {
+        router.push(
+          `/checkout/success?order=${encodeURIComponent(data.order.orderNumber)}&total=${data.order.totalRub}`
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка оформления заказа.");
     } finally {
@@ -183,12 +238,18 @@ export default function CheckoutPage() {
                   <button
                     className="button ghost"
                     type="button"
+                    disabled={quantity >= (product.stockQty || 0)}
                     onClick={() => updateCartQuantity(product.id, quantity + 1)}
                   >
                     +
                   </button>
                 </div>
                 <p className="price">{formatRub(product.priceRub * quantity)}</p>
+                {(product.stockQty || 0) < quantity ? (
+                  <p className="errorText">
+                    Остаток уменьшился: доступно {product.stockQty || 0} шт. Скорректируйте корзину.
+                  </p>
+                ) : null}
               </article>
             ))}
           </div>
@@ -222,8 +283,11 @@ export default function CheckoutPage() {
               <span className="fieldLabel">Телефон</span>
               <input
                 value={form.phone}
-                onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, phone: formatPhone(e.target.value) }))
+                }
               />
+              <span className="fieldHint">Формат: +7 (999) 123-45-67</span>
             </label>
             <label className="field">
               <span className="fieldLabel">Адрес доставки</span>
@@ -239,7 +303,29 @@ export default function CheckoutPage() {
                 onChange={(e) => setForm((prev) => ({ ...prev, comment: e.target.value }))}
               />
             </label>
-            <button className="button primary" type="submit" disabled={isSubmitting}>
+            <label className="checkboxRow">
+              <input
+                type="checkbox"
+                checked={form.consentAccepted}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, consentAccepted: e.target.checked }))
+                }
+              />
+              Я согласен на обработку персональных данных в соответствии с{" "}
+              <Link className="linkAccent" href="/privacy-policy">
+                Политикой конфиденциальности
+              </Link>{" "}
+              и{" "}
+              <Link className="linkAccent" href="/personal-data-consent">
+                Согласием на обработку ПДн
+              </Link>
+              .
+            </label>
+            <button
+              className="button primary"
+              type="submit"
+              disabled={isSubmitting || !form.consentAccepted}
+            >
               {isSubmitting ? "Оформляем..." : "Оформить заказ"}
             </button>
           </form>
@@ -247,6 +333,13 @@ export default function CheckoutPage() {
             <h3>Что будет дальше</h3>
             <p>После оформления мы свяжемся с вами для подтверждения деталей доставки.</p>
             <p>Номер заказа и итоговая сумма сохранятся в админке магазина.</p>
+            <p>
+              Хотите продолжить покупки?{" "}
+              <Link className="linkAccent" href="/#catalog">
+                Вернуться в каталог
+              </Link>
+              .
+            </p>
           </div>
         </section>
       </div>

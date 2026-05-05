@@ -4,7 +4,8 @@ import {
   setBestseller,
   updateProduct
 } from "@/lib/product-repository";
-import { isAuthorizedRequest } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/admin-api";
+import { logAdminAction } from "@/lib/admin-audit";
 
 export const runtime = "nodejs";
 
@@ -12,8 +13,9 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const { id } = await params;
@@ -22,6 +24,7 @@ export async function PUT(
     category?: string;
     description?: string;
     priceRub?: number;
+    stockQty?: number;
     bestseller?: boolean;
     imageUrl?: string | null;
   };
@@ -31,7 +34,9 @@ export async function PUT(
     !body.category ||
     !body.description ||
     typeof body.priceRub !== "number" ||
-    Number.isNaN(body.priceRub)
+    Number.isNaN(body.priceRub) ||
+    typeof body.stockQty !== "number" ||
+    !Number.isFinite(body.stockQty)
   ) {
     return NextResponse.json(
       { error: "Невалидные данные товара." },
@@ -44,6 +49,7 @@ export async function PUT(
     category: body.category.trim(),
     description: body.description.trim(),
     priceRub: Math.round(body.priceRub),
+    stockQty: Math.max(Math.floor(body.stockQty), 0),
     bestseller: Boolean(body.bestseller),
     imageUrl: body.imageUrl || null
   });
@@ -51,6 +57,7 @@ export async function PUT(
   if (!product) {
     return NextResponse.json({ error: "Товар не найден." }, { status: 404 });
   }
+  logAdminAction({ session: auth, action: "product.update", entityType: "product", entityId: id });
 
   return NextResponse.json({ product });
 }
@@ -59,8 +66,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const { id } = await params;
@@ -73,6 +81,13 @@ export async function PATCH(
   if (!product) {
     return NextResponse.json({ error: "Товар не найден." }, { status: 404 });
   }
+  logAdminAction({
+    session: auth,
+    action: "product.toggle_bestseller",
+    entityType: "product",
+    entityId: id,
+    details: { bestseller: body.bestseller }
+  });
 
   return NextResponse.json({ product });
 }
@@ -81,8 +96,9 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const { id } = await params;
@@ -91,6 +107,7 @@ export async function DELETE(
   if (!ok) {
     return NextResponse.json({ error: "Товар не найден." }, { status: 404 });
   }
+  logAdminAction({ session: auth, action: "product.delete", entityType: "product", entityId: id });
 
   return NextResponse.json({ ok: true });
 }

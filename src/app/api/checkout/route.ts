@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import { createOrder, findOrderByIdempotencyKey } from "@/lib/order-repository";
+import { createPaymentForOrder } from "@/lib/payment-repository";
+import { PAYMENT_PROVIDER } from "@/lib/payment-provider";
+import { logError, logInfo } from "@/lib/observability";
 
 export const runtime = "nodejs";
 
 type CheckoutBody = {
   items?: Array<{ productId?: string; quantity?: number }>;
+  consent?: {
+    accepted?: boolean;
+  };
   customer?: {
     name?: string;
     phone?: string;
@@ -27,6 +33,7 @@ export async function POST(request: Request) {
   const body = (await request.json()) as CheckoutBody;
   const customer = body.customer;
   const items = body.items || [];
+  const consentAccepted = body.consent?.accepted === true;
 
   if (!customer || !Array.isArray(items)) {
     return NextResponse.json({ error: "Невалидный формат checkout-запроса." }, { status: 400 });
@@ -59,16 +66,43 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Корзина пуста." }, { status: 400 });
   }
 
+  if (!consentAccepted) {
+    return NextResponse.json(
+      { error: "Требуется согласие на обработку персональных данных." },
+      { status: 400 }
+    );
+  }
+
   try {
     const order = createOrder({
       customer: { name, phone, address, comment: comment || null },
       items: normalizedItems,
-      idempotencyKey: idempotencyKey || null
+      idempotencyKey: idempotencyKey || null,
+      consent: {
+        version: "pdn-consent-v1",
+        acceptedAt: Date.now()
+      }
     });
-
-    return NextResponse.json({ order }, { status: 201 });
+    const payment = createPaymentForOrder({
+      orderId: order.id,
+      amountRub: order.totalRub,
+      provider: PAYMENT_PROVIDER
+    });
+    const paymentUrl = `/api/payments/mock/redirect?paymentId=${encodeURIComponent(payment?.id || "")}`;
+    logInfo({
+      event: "payment.create",
+      orderId: order.id,
+      paymentId: payment?.id || null,
+      amountRub: order.totalRub
+    });
+    return NextResponse.json({ order, paymentUrl }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Не удалось оформить заказ.";
+    logError({
+      event: "checkout.error",
+      message,
+      hasIdempotencyKey: Boolean(idempotencyKey)
+    });
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

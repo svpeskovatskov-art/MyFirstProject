@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createProduct, listProducts } from "@/lib/product-repository";
-import { isAuthorizedRequest } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/admin-api";
+import { logAdminAction } from "@/lib/admin-audit";
 
 export const runtime = "nodejs";
 
@@ -10,8 +11,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const body = (await request.json()) as {
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
     category?: string;
     description?: string;
     priceRub?: number;
+    stockQty?: number;
     bestseller?: boolean;
     imageUrl?: string | null;
   };
@@ -28,7 +31,9 @@ export async function POST(request: Request) {
     !body.category ||
     !body.description ||
     typeof body.priceRub !== "number" ||
-    Number.isNaN(body.priceRub)
+    Number.isNaN(body.priceRub) ||
+    typeof body.stockQty !== "number" ||
+    !Number.isFinite(body.stockQty)
   ) {
     return NextResponse.json(
       { error: "Невалидные данные товара." },
@@ -41,8 +46,15 @@ export async function POST(request: Request) {
     category: body.category.trim(),
     description: body.description.trim(),
     priceRub: Math.round(body.priceRub),
+    stockQty: Math.max(Math.floor(body.stockQty), 0),
     bestseller: Boolean(body.bestseller),
     imageUrl: body.imageUrl || null
+  });
+  logAdminAction({
+    session: auth,
+    action: "product.create",
+    entityType: "product",
+    entityId: product.id
   });
 
   return NextResponse.json({ product }, { status: 201 });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { isAuthorizedRequest } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/admin-api";
 import { updateOrderStatus } from "@/lib/order-repository";
+import { logAdminAction } from "@/lib/admin-audit";
+import { logError, logInfo } from "@/lib/observability";
 
 export const runtime = "nodejs";
 
@@ -12,8 +14,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const { id } = await params;
@@ -27,9 +30,28 @@ export async function PATCH(
     if (!order) {
       return NextResponse.json({ error: "Заказ не найден." }, { status: 404 });
     }
+    logAdminAction({
+      session: auth,
+      action: "order.update_status",
+      entityType: "order",
+      entityId: id,
+      details: { status: body.status }
+    });
+    logInfo({
+      event: "admin.order.update_status",
+      adminUserId: auth.userId,
+      orderId: id,
+      status: body.status
+    });
     return NextResponse.json({ order });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Не удалось обновить заказ.";
+    logError({
+      event: "admin.order.update_status.error",
+      adminUserId: auth.userId,
+      orderId: id,
+      message
+    });
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

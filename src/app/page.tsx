@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { formatRub } from "@/lib/products";
 import { listProducts } from "@/lib/product-repository";
-import AddToCartButton from "@/components/add-to-cart-button";
 import CartLink from "@/components/cart-link";
+import CatalogSection from "@/components/catalog-section";
 
 export const metadata: Metadata = {
   title: "Главная",
@@ -65,28 +64,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="catalog" className="container section">
-        <h2>Популярные украшения</h2>
-        <div className="grid">
-          {products.map((product) => (
-            <article key={product.id} className="card productCard">
-              <div className="productCardBody">
-                {product.imageUrl ? (
-                  <img className="cardImage" src={product.imageUrl} alt={product.name} />
-                ) : null}
-                <p className="cardTag">{product.category}</p>
-                <h3 className="productTitle">{product.name}</h3>
-                <p className="productDescription">{product.description}</p>
-                {product.bestseller ? <p className="bestseller">Бестселлер</p> : null}
-              </div>
-              <div className="productCardFooter">
-                <p className="price">{formatRub(product.priceRub)}</p>
-                <AddToCartButton productId={product.id} />
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <CatalogSection products={products} />
 
       <section id="benefits" className="section sectionAccent">
         <div className="container">
@@ -107,6 +85,21 @@ export default function HomePage() {
           Перейти к checkout
         </a>
       </section>
+
+      <footer className="section sectionAccent">
+        <div className="container">
+          <p>
+            <a className="linkAccent" href="/privacy-policy">
+              Политика конфиденциальности
+            </a>{" "}
+            {" | "}
+            <a className="linkAccent" href="/personal-data-consent">
+              Согласие на обработку ПДн
+            </a>
+          </p>
+          <p className="fieldHint">Черновые версии документов, требуется проверка юристом.</p>
+        </div>
+      </footer>
 
       <script
         type="application/ld+json"

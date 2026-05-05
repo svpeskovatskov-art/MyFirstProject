@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { isAuthorizedRequest } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/admin-api";
+import { logAdminAction } from "@/lib/admin-audit";
 
 export const runtime = "nodejs";
 
@@ -15,8 +16,9 @@ const getExtension = (mimeType: string) => {
 };
 
 export async function POST(request: Request) {
-  if (!isAuthorizedRequest(request)) {
-    return NextResponse.json({ error: "Требуется вход в админку." }, { status: 401 });
+  const auth = requireAdminSession(request);
+  if (auth instanceof NextResponse) {
+    return auth;
   }
 
   const form = await request.formData();
@@ -44,6 +46,12 @@ export async function POST(request: Request) {
   const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
   const filepath = path.join(uploadsDir, filename);
   await fs.writeFile(filepath, bytes);
+  logAdminAction({
+    session: auth,
+    action: "upload.image",
+    entityType: "asset",
+    entityId: filename
+  });
 
   return NextResponse.json({ url: `/uploads/${filename}` });
 }

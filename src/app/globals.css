@@ -94,6 +94,13 @@ h2 {
   margin-top: 18px;
 }
 
+.catalogTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 .cartLink {
   white-space: nowrap;
 }
@@ -347,10 +354,23 @@ a:focus-visible {
   gap: 12px;
 }
 
+.ordersListPanel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 10px;
+}
+
+.ordersListPanel h3 {
+  margin: 0 0 8px;
+}
+
 .ordersList {
   display: grid;
   gap: 8px;
   align-content: start;
+  max-height: 70vh;
+  overflow: auto;
 }
 
 .orderListItem {
@@ -362,6 +382,7 @@ a:focus-visible {
   display: grid;
   gap: 4px;
   cursor: pointer;
+  width: 100%;
 }
 
 .orderListItemActive {
@@ -371,6 +392,16 @@ a:focus-visible {
 
 .orderDetailsCard {
   min-height: 100%;
+}
+
+.orderHistoryList {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.orderHistoryList h4 {
+  margin: 0 0 6px;
 }
 
 .statusButtons {
@@ -454,6 +485,15 @@ a:focus-visible {
 .successText {
   color: #1f7a45;
   font-weight: 600;
+}
+
+.successCard {
+  margin-bottom: 12px;
+}
+
+.linkAccent {
+  color: var(--accent-dark);
+  text-decoration: underline;
 }
 
 .loginCard {

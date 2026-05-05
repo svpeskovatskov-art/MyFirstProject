@@ -7,6 +7,7 @@ const ADMIN_PUBLIC_PATH = process.env.NEXT_PUBLIC_ADMIN_PATH || "/dashboard-ax7p
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const [username, setUsername] = useState("owner");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -20,7 +21,7 @@ export default function AdminLoginPage() {
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ username, password })
       });
 
       if (!response.ok) {
@@ -44,13 +45,17 @@ export default function AdminLoginPage() {
         {error ? <p className="errorText">{error}</p> : null}
         <form className="adminForm" onSubmit={onSubmit}>
           <label className="field">
+            <span className="fieldLabel">Логин</span>
+            <input value={username} onChange={(e) => setUsername(e.target.value)} />
+          </label>
+          <label className="field">
             <span className="fieldLabel">Пароль</span>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <span className="fieldHint">Используйте пароль из переменной ADMIN_PASSWORD.</span>
+            <span className="fieldHint">Используйте пароль выбранного admin-пользователя.</span>
           </label>
           <button className="button primary" type="submit" disabled={isLoading}>
             {isLoading ? "Проверяем..." : "Войти"}

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ADMIN_COOKIE, attachSessionCookie } from "@/lib/admin-auth";
 import { ADMIN_PUBLIC_PATH } from "@/lib/admin-path";
+
+const ADMIN_COOKIE = "aurora_admin_session";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = request.cookies.get(ADMIN_COOKIE)?.value === "1";
+  const hasSession = Boolean(request.cookies.get(ADMIN_COOKIE)?.value);
 
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login") {
@@ -16,7 +17,7 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/", request.url));
     }
 
-    return attachSessionCookie(NextResponse.next());
+    return NextResponse.next();
   }
 
   if (pathname.startsWith(ADMIN_PUBLIC_PATH)) {
@@ -31,9 +32,7 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    return attachSessionCookie(
-      NextResponse.rewrite(new URL(internalAdminPath, request.url))
-    );
+    return NextResponse.rewrite(new URL(internalAdminPath, request.url));
   }
 
   return NextResponse.next();

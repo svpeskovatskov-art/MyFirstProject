@@ -7,20 +7,25 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke:lite": "node scripts/smoke-lite.mjs",
+    "release:check": "npm run build && npm test && npm run smoke:lite",
     "backup:db": "node scripts/backup-db.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "latest",
-    "next": "latest",
-    "react": "latest",
-    "react-dom": "latest"
+    "better-sqlite3": "12.9.0",
+    "next": "16.2.4",
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "eslint": "latest",
-    "eslint-config-next": "latest",
-    "typescript": "latest"
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.6",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.2.4",
+    "typescript": "6.0.3",
+    "vitest": "^4.1.5"
   }
 }

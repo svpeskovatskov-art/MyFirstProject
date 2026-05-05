@@ -12,6 +12,7 @@ type ProductForm = {
   category: string;
   description: string;
   priceRub: string;
+  stockQty: string;
   imageUrl: string;
   bestseller: boolean;
 };
@@ -21,6 +22,7 @@ const emptyForm: ProductForm = {
   category: "",
   description: "",
   priceRub: "",
+  stockQty: "10",
   imageUrl: "",
   bestseller: false
 };
@@ -34,6 +36,14 @@ type AdminOrderItem = {
   lineTotalRub: number;
 };
 
+type AdminOrderHistory = {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  note: string | null;
+  createdAt: number;
+};
+
 type AdminOrder = {
   id: string;
   orderNumber: string;
@@ -42,9 +52,19 @@ type AdminOrder = {
   customerPhone: string;
   customerAddress: string;
   customerComment: string | null;
+  consentVersion: string | null;
+  consentAt: number | null;
+  paymentStatus: "pending" | "succeeded" | "failed" | "cancelled" | null;
   totalRub: number;
   createdAt: number;
   items: AdminOrderItem[];
+  history: AdminOrderHistory[];
+  audit: Array<{
+    id: string;
+    action: string;
+    adminUsername: string;
+    createdAt: number;
+  }>;
 };
 
 const statusLabel: Record<(typeof ORDER_STATUSES)[number], string> = {
@@ -59,6 +79,13 @@ const statusRank: Record<(typeof ORDER_STATUSES)[number], number> = {
   processing: 1,
   completed: 2,
   cancelled: 3
+};
+
+const allowedTransitions: Record<(typeof ORDER_STATUSES)[number], (typeof ORDER_STATUSES)[number][]> = {
+  new: ["processing", "cancelled"],
+  processing: ["completed", "cancelled"],
+  completed: [],
+  cancelled: []
 };
 
 export default function AdminPage() {
@@ -76,6 +103,7 @@ export default function AdminPage() {
   );
   const [orderDateSort, setOrderDateSort] = useState<"newest" | "oldest">("newest");
   const [orderStateSort, setOrderStateSort] = useState<"none" | "asc" | "desc">("none");
+  const [orderSearch, setOrderSearch] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -132,6 +160,11 @@ export default function AdminPage() {
       setError("Заполни все поля корректно.");
       return;
     }
+    const stockQty = Number(form.stockQty);
+    if (!Number.isFinite(stockQty) || stockQty < 0) {
+      setError("Остаток должен быть целым числом не меньше 0.");
+      return;
+    }
 
     try {
       const response = await fetch(
@@ -144,6 +177,7 @@ export default function AdminPage() {
           category: form.category,
           description: form.description,
           priceRub: price,
+          stockQty: Math.floor(stockQty),
           imageUrl: form.imageUrl || null,
           bestseller: form.bestseller
         })
@@ -216,6 +250,7 @@ export default function AdminPage() {
       category: product.category,
       description: product.description,
       priceRub: String(product.priceRub),
+      stockQty: String(product.stockQty ?? 0),
       imageUrl: product.imageUrl || "",
       bestseller: Boolean(product.bestseller)
     });
@@ -272,16 +307,88 @@ export default function AdminPage() {
     }
   };
 
+  const exportOrderPersonalData = async (orderId: string) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}/personal-data`);
+      if (!response.ok) throw new Error("Не удалось выгрузить данные заказа.");
+      const data = (await response.json()) as { export: unknown };
+      const blob = new Blob([JSON.stringify(data.export, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `order-${orderId}-personal-data.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка экспорта данных");
+    }
+  };
+
+  const eraseOrderPersonalData = async (orderId: string) => {
+    setError("");
+    if (!window.confirm("Стереть ПДн по этому заказу? Действие необратимо.")) return;
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}/personal-data`, {
+        method: "DELETE"
+      });
+      if (!response.ok) throw new Error("Не удалось удалить ПДн заказа.");
+      const data = (await response.json()) as { order: AdminOrder };
+      setOrders((prev) => prev.map((item) => (item.id === data.order.id ? data.order : item)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка удаления ПДн");
+    }
+  };
+
+  const anonymizeOldOrders = async () => {
+    setError("");
+    const raw = window.prompt("Анонимизировать заказы старше N дней", "180");
+    if (!raw) return;
+    const days = Number(raw);
+    if (!Number.isFinite(days) || days <= 0) {
+      setError("N должно быть числом больше 0.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/admin/orders/anonymize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ days: Math.floor(days) })
+      });
+      if (!response.ok) throw new Error("Не удалось запустить анонимизацию.");
+      const reload = await fetch("/api/admin/orders", { cache: "no-store" });
+      if (reload.ok) {
+        const payload = (await reload.json()) as { orders: AdminOrder[] };
+        setOrders(payload.orders);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка анонимизации");
+    }
+  };
+
   const ordersTotal = useMemo(
     () => orders.reduce((sum, order) => sum + order.totalRub, 0),
     [orders]
   );
 
   const visibleOrders = useMemo(() => {
-    const filtered =
+    const filteredByStatus =
       orderStatusFilter === "all"
         ? [...orders]
         : orders.filter((order) => order.status === orderStatusFilter);
+
+    const search = orderSearch.trim().toLowerCase();
+    const filtered =
+      search.length === 0
+        ? filteredByStatus
+        : filteredByStatus.filter((order) => {
+            return (
+              order.orderNumber.toLowerCase().includes(search) ||
+              order.customerName.toLowerCase().includes(search) ||
+              order.customerPhone.toLowerCase().includes(search) ||
+              order.id.toLowerCase().includes(search)
+            );
+          });
 
     filtered.sort((a, b) => {
       if (orderStateSort !== "none") {
@@ -295,7 +402,7 @@ export default function AdminPage() {
     });
 
     return filtered;
-  }, [orders, orderStatusFilter, orderDateSort, orderStateSort]);
+  }, [orders, orderStatusFilter, orderDateSort, orderStateSort, orderSearch]);
 
   const selectedOrder =
     visibleOrders.find((order) => order.id === selectedOrderId) || visibleOrders[0] || null;
@@ -368,6 +475,15 @@ export default function AdminPage() {
               />
             </label>
             <label className="field">
+              <span className="fieldLabel">Остаток на складе</span>
+              <input
+                type="number"
+                min={0}
+                value={form.stockQty}
+                onChange={(e) => setForm((prev) => ({ ...prev, stockQty: e.target.value }))}
+              />
+            </label>
+            <label className="field">
               <span className="fieldLabel">Описание</span>
               <textarea
                 value={form.description}
@@ -427,6 +543,7 @@ export default function AdminPage() {
                   <p className="cardTag">{product.category}</p>
                   <h3 className="productTitle">{product.name}</h3>
                   <p className="productDescription">{product.description}</p>
+                  <p>Остаток: {product.stockQty ?? 0} шт.</p>
                   {product.bestseller ? <p className="bestseller">Бестселлер</p> : null}
                 </div>
                 <div className="adminProductFooter">
@@ -465,6 +582,9 @@ export default function AdminPage() {
           <p>
             Всего: <strong>{orders.length}</strong> | Сумма: <strong>{formatRub(ordersTotal)}</strong>
           </p>
+          <button className="button ghost" type="button" onClick={anonymizeOldOrders}>
+            Анонимизировать старые заказы
+          </button>
           {isOrdersLoading ? <p>Загружаем заказы...</p> : null}
           {!isOrdersLoading && orders.length === 0 ? (
             <div className="emptyState">
@@ -473,6 +593,14 @@ export default function AdminPage() {
           ) : null}
 
           <div className="orderFilters">
+            <label className="field compactField">
+              <span className="fieldLabel">Поиск заказа</span>
+              <input
+                placeholder="Номер, имя, телефон, ID"
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+              />
+            </label>
             <label className="field compactField">
               <span className="fieldLabel">Фильтр по статусу</span>
               <select
@@ -519,21 +647,24 @@ export default function AdminPage() {
           ) : null}
 
           <div className="ordersWorkspace">
-            <div className="ordersList">
-              {visibleOrders.map((order) => (
-                <button
-                  key={order.id}
-                  type="button"
-                  className={`orderListItem ${selectedOrder?.id === order.id ? "orderListItemActive" : ""}`}
-                  onClick={() => setSelectedOrderId(order.id)}
-                >
-                  <p className="cardTag">{order.orderNumber}</p>
-                  <p>{order.customerName}</p>
-                  <p>{new Date(order.createdAt).toLocaleString("ru-RU")}</p>
-                  <p>{formatRub(order.totalRub)}</p>
-                  <p>{statusLabel[order.status]}</p>
-                </button>
-              ))}
+            <div className="ordersListPanel">
+              <h3>Список заказов</h3>
+              <div className="ordersList">
+                {visibleOrders.map((order) => (
+                  <button
+                    key={order.id}
+                    type="button"
+                    className={`orderListItem ${selectedOrder?.id === order.id ? "orderListItemActive" : ""}`}
+                    onClick={() => setSelectedOrderId(order.id)}
+                  >
+                    <p className="cardTag">{order.orderNumber}</p>
+                    <p>{order.customerName}</p>
+                    <p>{new Date(order.createdAt).toLocaleString("ru-RU")}</p>
+                    <p>{formatRub(order.totalRub)}</p>
+                    <p>{statusLabel[order.status]}</p>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {selectedOrder ? (
@@ -546,7 +677,15 @@ export default function AdminPage() {
                 {selectedOrder.customerComment ? (
                   <p>Комментарий: {selectedOrder.customerComment}</p>
                 ) : null}
+                <p>Версия согласия ПДн: {selectedOrder.consentVersion || "не зафиксирована"}</p>
+                <p>
+                  Дата согласия:{" "}
+                  {selectedOrder.consentAt
+                    ? new Date(selectedOrder.consentAt).toLocaleString("ru-RU")
+                    : "не зафиксирована"}
+                </p>
                 <p className="price">{formatRub(selectedOrder.totalRub)}</p>
+                <p>Оплата: {selectedOrder.paymentStatus || "не создана"}</p>
                 <p>
                   Статус: <strong>{statusLabel[selectedOrder.status]}</strong>
                 </p>
@@ -556,17 +695,58 @@ export default function AdminPage() {
                       key={status}
                       className={`button ghost ${selectedOrder.status === status ? "activeStatus" : ""}`}
                       type="button"
-                      disabled={statusSavingId === selectedOrder.id}
+                      disabled={
+                        statusSavingId === selectedOrder.id ||
+                        (selectedOrder.status !== status &&
+                          !allowedTransitions[selectedOrder.status].includes(status))
+                      }
                       onClick={() => updateOrderStatus(selectedOrder.id, status)}
                     >
                       {statusLabel[status]}
                     </button>
                   ))}
                 </div>
+                <div className="statusButtons">
+                  <button
+                    className="button ghost"
+                    type="button"
+                    onClick={() => exportOrderPersonalData(selectedOrder.id)}
+                  >
+                    Экспорт ПДн (JSON)
+                  </button>
+                  <button
+                    className="button danger"
+                    type="button"
+                    onClick={() => eraseOrderPersonalData(selectedOrder.id)}
+                  >
+                    Стереть ПДн заказа
+                  </button>
+                </div>
                 <div className="orderItemsList">
                   {selectedOrder.items.map((item) => (
                     <p key={item.id}>
                       {item.productName} x {item.quantity} = {formatRub(item.lineTotalRub)}
+                    </p>
+                  ))}
+                </div>
+                <div className="orderHistoryList">
+                  <h4>История статусов</h4>
+                  {selectedOrder.history.map((row) => (
+                    <p key={row.id}>
+                      {new Date(row.createdAt).toLocaleString("ru-RU")} :{" "}
+                      {row.fromStatus ? statusLabel[row.fromStatus as (typeof ORDER_STATUSES)[number]] : "создан"}{" "}
+                      {"\u2192"} {statusLabel[row.toStatus as (typeof ORDER_STATUSES)[number]]}
+                      {row.note ? ` (${row.note})` : ""}
+                    </p>
+                  ))}
+                </div>
+                <div className="orderHistoryList">
+                  <h4>Аудит админки</h4>
+                  {selectedOrder.audit.length === 0 ? <p>Записей пока нет.</p> : null}
+                  {selectedOrder.audit.map((row) => (
+                    <p key={row.id}>
+                      {new Date(row.createdAt).toLocaleString("ru-RU")} : {row.adminUsername} —{" "}
+                      {row.action}
                     </p>
                   ))}
                 </div>
