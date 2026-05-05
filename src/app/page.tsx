@@ -94,7 +94,7 @@ export default function HomePage() {
         <h2>Оформить заказ</h2>
         <p>Перейдите в корзину, заполните данные и подтвердите заказ.</p>
         <Link className="button primary" href="/checkout">
-          Перейти к checkout
+          Перейти к оформлению заказа
         </Link>
       </section>
 

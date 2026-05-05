@@ -296,8 +296,7 @@ a:focus-visible {
 }
 
 .consentRow {
-  display: grid;
-  grid-template-columns: 20px 1fr;
+  display: flex;
   align-items: start;
   gap: 10px;
   border: 1px solid var(--line);
@@ -315,10 +314,15 @@ a:focus-visible {
 
 .consentRow input {
   margin-top: 2px;
+  flex: 0 0 auto;
 }
 
 .consentRow span {
   font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.45;
 }
 
 .cardImage {
